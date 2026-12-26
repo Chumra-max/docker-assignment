@@ -1,20 +1,63 @@
-# Encrypted-Credentials
-Work in progress: credentials are currently stored in plain text. Don't use real passwords. The master password is hashed with Argon2. Encryption is planned.
+# Encrypted Credentials (PostgreSQL + Docker)
 
-Supports Adding , Editing , Retrieval and deletion of stored credentials
-Uses a modular system for easy feature addition and maintainance
-Supports changing password (decrypts first then encrypts with new password ) while keeping everything secure
+A command-line password manager for one person on one computer. This is the DevOps assignment version, migrated from SQLite to PostgreSQL.
 
-Note: This is a postgress version for the DevOps assignment ( migrated from sqlite3)
-In this Postgres version, data is encrypted on disk before its sent to postgres to be stored.
+Original project (Self-Written): https://github.com/Chumra-max/Encrypted-Credentials/tree/main
 
-This prevents unencrypted data from travelling over the network
+> **Learning project, work in progress.** It has not been security reviewed, so don't trust it with real passwords.
 
-The encryption key is generted from the master password using hashlib with salt before being converted and used by fernet
+## Features
 
-Current local version env is not pushed as it is included in the .gitignore file
+- Add, retrieve, edit and delete credentials
+- Change the master password (everything is re-encrypted with the new key)
+- Modular code, so features are easy to add and maintain
 
-Note : Claude was used to migrate the database only due to shot time period, everything else is hand written (for learning purposes)
-I still understand and own every part of the AI generated one
+## Security
 
-Check out the original one: https://github.com/Chumra-max/Encrypted-Credentials/tree/main
+- Credential names and login details are encrypted **in the app**, before they reach PostgreSQL.
+- The key is derived from your master password and a random salt (scrypt, via `hashlib`) and used with Fernet.
+- The master password and key are never stored. If you forget the password, the data cannot be recovered.
+- Table names, the number of entries and their approximate sizes are not hidden.
+
+## Run it
+
+You need Docker with Compose. Clone this repository, then create a `.env` file in the project folder (it is not committed):
+
+```
+DB_PASSWORD=choose-a-strong-password
+DB_HOST=db
+```
+
+Build and start:
+
+```bash
+docker compose build
+docker compose run --rm app
+```
+
+The first run asks you to set a master password. Later runs ask for it.
+
+## How it fits together
+
+| Service | Job |
+|---|---|
+| `app` | The Python program |
+| `db` | PostgreSQL 16, which stores the encrypted data |
+
+**Communication:** Compose puts both containers on a private network. The app reaches the database by its service name (`DB_HOST=db`), and waits for its healthcheck to pass before starting.
+
+**Volume:** the database files live in the `postgres_data` volume, so entries survive container removal. `docker compose down -v` deletes the volume and everything in it.
+
+## Docker Hub
+
+Image: https://hub.docker.com/r/5pect3r/encrypted-vault
+
+## Screenshots
+
+See the [`screenshots/`](screenshots/) folder.
+
+Note : nginx:latest in the docker images list is unrelated
+
+## AI use
+
+Because of the short deadline, Claude helped with the PostgreSQL migration, the encryption method was decided by me (`database.py`) and wiring it into `main.py` (login and menu loop). The rest of the application was written by hand for learning. I have studied the AI-assisted parts and take responsibility for them.
